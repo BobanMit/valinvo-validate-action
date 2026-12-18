@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 from typing import Callable, Dict, List, Optional
 
-VERSION = "1.2.0"
+VERSION = "1.2.1"
 USER_AGENT = "valinvo-github-action/" + VERSION
 MAX_ATTEMPTS = 5
 MAX_WAIT_SECONDS = 60
@@ -267,7 +267,9 @@ def main(env: Dict[str, str] = os.environ, opener: Callable = urllib.request.url
         if outcome.failure:
             say("::error file={},title=Not checked::{}".format(escape_property(path), escape_data(outcome.failure)))
             continue
-        say("{}: {} ({}), {} error(s), {} warning(s)".format(path, outcome.status, outcome.report.get("ruleSet"), len(outcome.errors), len(outcome.warnings)))
+        # File name and rule set are text from outside: a line break in them could start a workflow command.
+        say("{}: {} ({}), {} error(s), {} warning(s)".format(
+            escape_data(path), outcome.status, escape_data(str(outcome.report.get("ruleSet"))), len(outcome.errors), len(outcome.warnings)))
         for issue in outcome.errors:
             say(annotation("error", path, issue))
         for issue in outcome.warnings:

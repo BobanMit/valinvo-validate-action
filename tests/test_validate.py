@@ -224,6 +224,18 @@ class ActionTest(unittest.TestCase):
         issue = {"rule": "BR-DE-15", "message": "Muss.", "explanation": "Required.", "line": 3, "column": 7}
         self.assertEqual("::error file=a.xml,line=3,col=7,title=BR-DE-15::Muss. (Required.)", validate.annotation("error", "a.xml", issue))
 
+    def test_a_file_name_with_a_line_break_cannot_start_a_workflow_command(self):
+        evil = "invoices/evil\n::error title=injected::pwn.xml"
+        try:
+            with open(evil, "w") as f:
+                f.write("<Invoice/>")
+        except OSError:
+            self.skipTest("this file system does not allow line breaks in file names")
+        code, log = self.run_action(FakeApi(VALID, VALID, VALID), files="invoices/evil*.xml")
+        lines = log.splitlines()
+        self.assertFalse([line for line in lines if line.startswith("::error title=injected")], log)
+        self.assertTrue([line for line in lines if "%0A::error title=injected::pwn.xml: valid" in line], log)
+
     def test_summary_cells_cannot_break_the_table_or_inject_html(self):
         self.assertEqual("a \\| b &lt;script&gt; c", validate.cell("a | b <script>\n c"))
 
