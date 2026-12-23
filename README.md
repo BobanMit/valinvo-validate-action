@@ -89,7 +89,7 @@ ZUGFeRD 1.0.
 | Output | Description |
 |---|---|
 | `checked` | Number of files validated. |
-| `failed` | Number of files that are invalid or could not be checked. |
+| `failed` | Number of files that are invalid or could not be checked; with `fail-on-warnings`, also files with warnings. |
 | `report` | Path of a JSON file with every result, error, warning and signed proof (upload it with `actions/upload-artifact` if you want to keep it). |
 
 ## Signed proof

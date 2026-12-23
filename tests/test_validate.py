@@ -133,6 +133,15 @@ class ActionTest(unittest.TestCase):
         # No proof in the API answers (no signing key on the server): the field is there, empty.
         self.assertEqual([None, None], [f["proof"] for f in report["files"]])
 
+    def test_the_summary_stays_under_what_github_accepts(self):
+        issue = {"rule": "BR-1", "message": "ü" * 20_000}
+        outcomes = [validate.Outcome("f{}.xml".format(i), report={"valid": False, "ruleSet": "r", "errors": [issue] * 3, "warnings": []}) for i in range(20)]
+        text = validate.summary(outcomes)
+        self.assertLess(len(text.encode("utf-8")), 1024 * 1024)
+        self.assertIn("| `f19.xml` |", text)
+        self.assertIn("The details of 13 more file(s) don't fit here", text)
+        self.assertTrue(text.endswith("by [Valinvo](https://valinvo.bmk-hub.com).\n"))
+
     def test_report_keeps_the_signed_proof_of_each_answer(self):
         proof = {"keyId": "k1", "algorithm": "Ed25519", "payload": "cGF5bG9hZA==", "signature": "c2ln"}
         code, _ = self.run_action(FakeApi(dict(INVALID, proof=proof), dict(VALID, proof=proof)))
@@ -200,6 +209,14 @@ class ActionTest(unittest.TestCase):
         api = FakeApi(VALID, VALID)
         self.run_action(api, files="invoices/a.xml, invoices/**/*.xml\ninvoices/nested/b.xml")
         self.assertEqual(2, len(api.requests))
+
+    def test_an_answer_that_is_no_report_is_not_checked_and_each_run_keeps_its_report(self):
+        code, out = self.run_action(FakeApi({}, []), files="invoices/**/*.xml")[:2]
+        self.assertEqual(1, code)
+        self.assertEqual(2, out.count("::error file="))
+        self.run_action(FakeApi(VALID, VALID))
+        self.assertTrue(os.path.exists(os.path.join(self.dir.name, "valinvo-report-2.json")))
+        self.assertIsNone(validate.NoRedirect().redirect_request(None, None, 302, "", {}, "http://other.example/"))
 
     def test_local_api_url_may_use_http(self):
         api = FakeApi(VALID, VALID)

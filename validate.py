@@ -5,6 +5,7 @@ Sends each matched invoice file to the Valinvo API (POST /v1/validate) and repor
 workflow annotations, a job summary and step outputs. Standard library only, Python 3.8+.
 """
 import glob
+import http.client
 import json
 import os
 import re
@@ -15,13 +16,24 @@ import urllib.parse
 import urllib.request
 from typing import Callable, Dict, List, Optional
 
-VERSION = "1.2.1"
+VERSION = "1.2.3"
 USER_AGENT = "valinvo-github-action/" + VERSION
 MAX_ATTEMPTS = 5
 MAX_WAIT_SECONDS = 60
 MAX_FILE_BYTES = 20 * 1024 * 1024
 ISSUES_PER_FILE_IN_SUMMARY = 20
+MAX_SUMMARY_BYTES = 900 * 1024  # GitHub drops a step summary over 1 MiB as a whole
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the API key to another address and drop the file: treat it as a failure."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+OPEN = urllib.request.build_opener(NoRedirect).open
 
 
 class Settings:
@@ -129,14 +141,17 @@ def validate_file(path: str, settings: Settings, opener: Callable, sleep: Callab
         request = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
             with opener(request, timeout=120) as response:
-                return Outcome(path, report=json.loads(response.read().decode("utf-8")))
+                report = json.loads(response.read().decode("utf-8"))
+                if not isinstance(report, dict) or not isinstance(report.get("valid"), bool):
+                    raise ValueError("the answer is not a validation report")
+                return Outcome(path, report=report)
         except urllib.error.HTTPError as e:
             with e:
                 if e.code in (429, 503) and attempt < MAX_ATTEMPTS:
                     sleep(retry_after(e.headers))
                     continue
                 return Outcome(path, failure=describe_http_error(e.code, e.read()))
-        except (urllib.error.URLError, OSError, ValueError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
             if attempt < MAX_ATTEMPTS and not isinstance(e, ValueError):
                 sleep(min(2 ** attempt, MAX_WAIT_SECONDS))
                 continue
@@ -213,7 +228,9 @@ def summary(outcomes: List[Outcome]) -> str:
         lines.append("| `{}` | {} | {} | {} | {} |".format(
             cell(o.path), "`" + cell(rule_set) + "`" if rule_set else "–", RESULT_LABELS[o.status],
             len(o.errors) if o.report else "–", len(o.warnings) if o.report else "–"))
-    for o in outcomes:
+    size = sum(len(line.encode("utf-8", "replace")) + 1 for line in lines)
+    for number, o in enumerate(outcomes):
+        start = len(lines)
         if o.failure:
             lines += ["", "**`{}`**: {}".format(cell(o.path), cell(o.failure))]
         issues = [("error", i) for i in o.errors] + [("warning", i) for i in o.warnings]
@@ -226,6 +243,11 @@ def summary(outcomes: List[Outcome]) -> str:
                 lines.append("")
                 lines.append("…and {} more in the step log.".format(len(issues) - ISSUES_PER_FILE_IN_SUMMARY))
             lines += ["", "</details>"]
+        size += sum(len(line.encode("utf-8", "replace")) + 1 for line in lines[start:])
+        if size > MAX_SUMMARY_BYTES:
+            del lines[start:]
+            lines += ["", "The details of {} more file(s) don't fit here; they are in the step log and the report.".format(len(outcomes) - number)]
+            break
     lines += ["", "Checked against the official rules by [Valinvo](https://valinvo.bmk-hub.com)."]
     return "\n".join(lines) + "\n"
 
@@ -245,7 +267,7 @@ def report_json(outcomes: List[Outcome]) -> str:
     ]}, indent=2, ensure_ascii=False)
 
 
-def main(env: Dict[str, str] = os.environ, opener: Callable = urllib.request.urlopen,
+def main(env: Dict[str, str] = os.environ, opener: Callable = OPEN,
          sleep: Callable[[float], None] = time.sleep, out=sys.stdout) -> int:
     def say(text: str) -> None:
         print(text, file=out, flush=True)
@@ -269,13 +291,17 @@ def main(env: Dict[str, str] = os.environ, opener: Callable = urllib.request.url
             continue
         # File name and rule set are text from outside: a line break in them could start a workflow command.
         say("{}: {} ({}), {} error(s), {} warning(s)".format(
-            escape_data(path), outcome.status, escape_data(str(outcome.report.get("ruleSet"))), len(outcome.errors), len(outcome.warnings)))
+            escape_data("./" + path if path.lstrip().startswith("::") else path), outcome.status, escape_data(str(outcome.report.get("ruleSet"))), len(outcome.errors), len(outcome.warnings)))
         for issue in outcome.errors:
             say(annotation("error", path, issue))
         for issue in outcome.warnings:
             say(annotation("warning", path, issue))
 
-    report_path = os.path.join(env.get("RUNNER_TEMP") or os.getcwd(), "valinvo-report.json")
+    folder = env.get("RUNNER_TEMP") or os.getcwd()
+    report_path, number = os.path.join(folder, "valinvo-report.json"), 1
+    while os.path.exists(report_path):  # a second use of the Action in one job keeps the first report
+        number += 1
+        report_path = os.path.join(folder, "valinvo-report-{}.json".format(number))
     with open(report_path, "w", encoding="utf-8") as f:
         f.write(report_json(outcomes))
     append(env.get("GITHUB_STEP_SUMMARY"), summary(outcomes))
