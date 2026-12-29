@@ -152,12 +152,12 @@ class ActionTest(unittest.TestCase):
     def test_pdfs_are_sent_as_pdf(self):
         with open("invoices/c.pdf", "wb") as f:
             f.write(b"%PDF-1.7\n%binary")
-        api = FakeApi(dict(VALID, ruleSet="zugferd-2.5.2-en16931+pdf-a-3b"))
+        api = FakeApi(dict(VALID, ruleSet="zugferd-2.6-en16931+pdf-a-3b"))
         code, log = self.run_action(api, files="invoices/*.pdf")
         self.assertEqual(0, code)
         self.assertEqual("application/pdf", api.requests[0].get_header("Content-type"))
         self.assertEqual(b"%PDF-1.7\n%binary", api.requests[0].data)
-        self.assertIn("| `invoices/c.pdf` | `zugferd-2.5.2-en16931+pdf-a-3b` | ✅ valid | 0 | 0 |", self.read(self.summary))
+        self.assertIn("| `invoices/c.pdf` | `zugferd-2.6-en16931+pdf-a-3b` | ✅ valid | 0 | 0 |", self.read(self.summary))
 
     def test_warnings_fail_only_when_asked(self):
         self.assertEqual(0, self.run_action(FakeApi(WARNING_ONLY, VALID))[0])

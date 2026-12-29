@@ -1,8 +1,8 @@
 # Valinvo e-invoice validator
 
 A GitHub Action that checks **XRechnung**, **ZUGFeRD / Factur-X** and **Peppol BIS Billing 3.0** e-invoices in
-your CI against the official rules (XML schema and Schematron): XRechnung 3.0.2 (KoSIT), ZUGFeRD 2.5.2 /
-Factur-X 1.09.2 (FeRD), the French rules BR-FR 1.4.0.04 (FNFE-MPE) and Peppol BIS Billing 3.0.22 (OpenPeppol).
+your CI against the official rules (XML schema and Schematron): XRechnung 3.0.2 (KoSIT), ZUGFeRD 2.6 /
+Factur-X 1.10 (FeRD), the French rules BR-FR 1.4.0.04 (FNFE-MPE) and Peppol BIS Billing 3.0.22 (OpenPeppol).
 Send the XML, or a ZUGFeRD / Factur-X PDF: then the embedded XML is checked, and the PDF itself against PDF/A-3.
 Every rule error appears on the file, with the rule ID and the XPath, and in the job summary.
 
@@ -55,19 +55,19 @@ The rule set is detected from each document:
 | Format | Documents |
 |---|---|
 | XRechnung 3.0.2 | UBL Invoice, UBL CreditNote, UN/CEFACT CII |
-| ZUGFeRD 2.5.2 / Factur-X 1.09.2 | PDF/A-3 with embedded CII, or the CII XML alone; profiles MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED |
+| ZUGFeRD 2.6 / Factur-X 1.10 | PDF/A-3 with embedded CII, or the CII XML alone; profiles MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED |
 | France (BR-FR 1.4.0.04) | Factur-X EN 16931, CII or UBL with a French billing frame (`B1`, `S1`, `M1` …) in BT-23 |
 | Peppol BIS Billing 3.0.22 | UBL Invoice, UBL CreditNote |
 
 For a PDF, the invoice XML attached to it (`factur-x.xml`, `zugferd-invoice.xml` or `xrechnung.xml`) is checked
 against the rules of its format, the PDF against PDF/A-3 (veraPDF; rule IDs like `PDF/A-3 6.2.11.4.1-1`) and its
 XMP metadata against the XML (rule IDs `ZF-XMP-…`). The rule set then names both, e.g.
-`zugferd-2.5.2-en16931+pdf-a-3u`. Annotations on a PDF aren't placed on a line of the PDF file; the message names the line and
+`zugferd-2.6-en16931+pdf-a-3u`. Annotations on a PDF aren't placed on a line of the PDF file; the message names the line and
 XPath in the embedded XML.
 
 A ZUGFeRD / Factur-X invoice without a delivery date (BT-72) or delivery party gets one warning,
-`PEPPOL-EN16931-R008` (empty `ApplicableHeaderTradeDelivery`): the ZUGFeRD schema requires that element even
-when there is nothing to put in it, and FeRD's rules warn about any empty element. The invoice is still valid.
+`PEPPOL-EN16931-R008` (empty `ApplicableHeaderTradeDelivery`): up to ZUGFeRD 2.5.2 the schema requires
+that element even when there is nothing to put in it, and FeRD's rules warn about any empty element. ZUGFeRD 2.6 lets you leave it out. The invoice is still valid.
 If you set `fail-on-warnings: true`, add a delivery date to such invoices.
 
 Files that are not one of these (for example a `pom.xml` caught by a broad pattern, or a PDF without an embedded
@@ -125,7 +125,7 @@ of each failing file with rule, message and location.
   The action sends nothing else from your repository.
 - **Limits.** 20 validations per minute per runner IP address (the action waits as long as the API asks and
   retries), 20 MB and 75,000 XML elements per file (PDF or XML).
-- **API keys** are free during the beta: write to hello@bmk-hub.com. With a key, the
+- **API keys** with 100 documents a month are free: write to hello@bmk-hub.com. With a key, the
   [Data Processing Agreement](https://valinvo.bmk-hub.com/dpa) applies.
 
 The validation rules are published by KoSIT, FeRD, FNFE-MPE, OpenPeppol and CEN and used unmodified. Valinvo is an independent
