@@ -94,10 +94,10 @@ ZUGFeRD 1.0.
 
 ## Signed proof
 
-Every validation answer of the Valinvo API carries a proof signed with Ed25519: the SHA-256 of the file, the rule set,
+Every validation answer of the Valinvo API carries a proof signed with Ed25519 and ML-DSA-65 (post-quantum): the SHA-256 of the file, the rule set,
 valid or not, the number of errors and warnings, the validator release and the time. It holds no invoice content. The
 report file keeps it as `proof` on each file's entry (`null` if the server sent none), so a build can archive what was
-checked and when. Anyone can check a proof offline against the public key at
+checked and when. Anyone can check a proof offline against the public keys at
 `https://valinvo.bmk-hub.com/.well-known/valinvo-proof-keys.json`, with the small script from the
 [quickstart](https://valinvo.bmk-hub.com/quickstart#signed-proof). Save one file's entry as its own JSON file first,
 for example `jq '.files[0]' valinvo-report.json > result.json`.

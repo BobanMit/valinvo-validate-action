@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 from typing import Callable, Dict, List, Optional
 
-VERSION = "1.2.4"
+VERSION = "1.2.5"
 USER_AGENT = "valinvo-github-action/" + VERSION
 MAX_ATTEMPTS = 5
 MAX_WAIT_SECONDS = 60
