@@ -143,7 +143,7 @@ class ActionTest(unittest.TestCase):
         self.assertTrue(text.endswith("by [Valinvo](https://valinvo.bmk-hub.com).\n"))
 
     def test_report_keeps_the_signed_proof_of_each_answer(self):
-        proof = {"keyId": "k1", "algorithm": "Ed25519", "payload": "cGF5bG9hZA==", "signature": "c2ln"}
+        proof = {"keyId": "k1", "algorithm": "ML-DSA-65", "payload": "cGF5bG9hZA==", "signature": "c2ln"}
         code, _ = self.run_action(FakeApi(dict(INVALID, proof=proof), dict(VALID, proof=proof)))
         self.assertEqual(1, code)
         report = json.loads(self.read(os.path.join(self.dir.name, "valinvo-report.json")))

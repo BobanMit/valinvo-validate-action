@@ -34,7 +34,7 @@ outputs:
     description: "Number of files that are invalid or could not be checked; with fail-on-warnings, also files with warnings."
     value: ${{ steps.validate.outputs.failed }}
   report:
-    description: "Path of a JSON file with every result, error and warning."
+    description: "Path of a JSON file with every result, error, warning and signed proof."
     value: ${{ steps.validate.outputs.report }}
 
 runs:

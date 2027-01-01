@@ -94,7 +94,7 @@ ZUGFeRD 1.0.
 
 ## Signed proof
 
-Every validation answer of the Valinvo API carries a proof signed with Ed25519 and ML-DSA-65 (post-quantum): the SHA-256 of the file, the rule set,
+Every validation answer of the Valinvo API carries a proof signed with ML-DSA-65 (post-quantum): the SHA-256 of the file, the rule set,
 valid or not, the number of errors and warnings, the validator release and the time. It holds no invoice content. The
 report file keeps it as `proof` on each file's entry (`null` if the server sent none), so a build can archive what was
 checked and when. Anyone can check a proof offline against the public keys at
